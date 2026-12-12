@@ -1,8 +1,16 @@
 ﻿# AlgoVault — 多平台刷题记录、本地编译与默写复习库
 
-**简体中文** | [English](./README.en.md)
+**简体中文** | [English](./README.en.md) | 🌐 [在线免安装体验 (Live Demo)](https://hhhp25534-wq.github.io/algo-vault/)
 
 一个**零第三方依赖**、开箱即用的多平台算法刷题记录与复习工作台。支持 **力扣 / AcWing / 洛谷 / 牛客 / Codeforces / AtCoder** 等全平台统一管理，既可作为**本地硬盘持久化 + 本地编译运行**桌面级 Web 应用，也可一键部署到 **GitHub Pages** 作为纯前端静态站随时查阅。
+
+## 界面预览
+
+### 代码高亮、多解法管理与纯净 Markdown 复盘笔记
+![AlgoVault 题目编辑与笔记预览](./docs/screenshots/editor.jpg)
+
+### 专注复习默写模式（隐藏答案 + 计时器 + 行级 Diff + 批量样例判题）
+![AlgoVault 复习默写模式](./docs/screenshots/practice.jpg)
 
 ---
 

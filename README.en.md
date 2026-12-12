@@ -1,10 +1,18 @@
 ﻿# AlgoVault
 
-[简体中文](./README.md) | **English**
+[简体中文](./README.md) | **English** | 🌐 [Live Demo](https://hhhp25534-wq.github.io/algo-vault/)
 
 A **zero-dependency**, local-first multi-platform algorithm practice tracker, code runner, and spaced-repetition rewrite workbench. Supports **LeetCode, Codeforces, AtCoder, AcWing, Luogu, NowCoder**, and custom platforms.
 
 Runs locally with real disk persistence + native compiler execution (`g++` / `gcc` / `python` / `node`), or deploys directly to **GitHub Pages** as a static web app.
+
+## Screenshots
+
+### Syntax-Highlighted Multi-Solution Editor & Clean Markdown Notes
+![AlgoVault Editor & Notes](./docs/screenshots/editor.jpg)
+
+### Focus Rewrite Mode (Hidden Solution + Timer + Line-Level Diff + Batch Judge)
+![AlgoVault Rewrite Practice Mode](./docs/screenshots/practice.jpg)
 
 ---
 
