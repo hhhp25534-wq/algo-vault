@@ -1,0 +1,24 @@
+{
+  "name": "algovault",
+  "version": "1.0.0",
+  "description": "Zero-dependency multi-platform algorithm practice tracker, local compiler runner, rewrite mode, and Markdown notes vault.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "algorithm",
+    "leetcode",
+    "acwing",
+    "luogu",
+    "codeforces",
+    "spaced-repetition",
+    "markdown",
+    "zero-dependency"
+  ],
+  "license": "MIT"
+}
