@@ -1,4 +1,5 @@
 // Zero-dependency Smart Problem & Code Analyzer + Optional OpenAI-compatible LLM Ingest
+import { classifyProblem, PROBLEM_TYPES } from './public/classifier.js';
 
 const ALGO_RULES = [
   {
@@ -319,35 +320,37 @@ export function analyzeLocally({ text = '', code = '' }) {
   const language = detectLanguage(cleanCode);
   const meta = extractMetadataFromText(text, cleanCode);
 
-  const tagSet = new Set();
-  const insights = [];
-  let isTemplate = /模板题/.test(text || '');
+  const cls = classifyProblem({
+    title: meta.title,
+    notes: `${meta.platform} ${text || ''}`,
+    code: cleanCode,
+  });
 
+  const insights = [];
   for (const rule of ALGO_RULES) {
-    if (rule.test(cleanCode)) {
-      tagSet.add(rule.tag);
-      (rule.extraTags || []).forEach((t) => tagSet.add(t));
-      if (rule.note) insights.push(`- **${rule.tag}**：${rule.note}`);
-      if (rule.isTemplateHint && /AcWing|模板/.test(`${meta.platform} ${text}`)) {
-        isTemplate = true;
-      }
+    if (rule.test(cleanCode) && rule.note) {
+      insights.push(`- **${rule.tag}**：${rule.note}`);
     }
   }
 
-  if (isTemplate) tagSet.add('模板题');
-  const tags = Array.from(tagSet).slice(0, 6);
+  const tags = cls.tags;
+  const isTemplate = cls.isTemplate;
+  const problemType = cls.problemType;
   const { time, space } = estimateComplexity(cleanCode, tags);
 
   // Fallback title if user pasted ONLY code with no title
   let title = meta.title;
   if (!title) {
-    const mainTag = tags.find((t) => t !== '模板题' && t !== '数组模拟') || '算法题解';
+    const mainTag = tags.find((t) => t !== '模板题' && t !== '数组模拟') || problemType || '算法题解';
     title = `${mainTag}练习 (${new Date().toISOString().slice(5, 10)})`;
   }
 
   const commentedCode = addHelpfulCommentsIfSparse(cleanCode, language, tags);
 
   const noteLines = [
+    `### 考察类型：${problemType}`,
+    `- ${cls.reason}`,
+    '',
     '### 核心思路（本地智能识别）',
     insights.length > 0
       ? insights.join('\n')
@@ -365,6 +368,8 @@ export function analyzeLocally({ text = '', code = '' }) {
     title,
     url: meta.url,
     difficulty: meta.difficulty,
+    problemType,
+    typeReason: cls.reason,
     status: '已掌握',
     isTemplate,
     tags,
@@ -395,6 +400,7 @@ export async function analyzeWithLLM({ text = '', code = '', imageDataUrl = '', 
   "title": "简洁准确的中文题名（不含题号前缀）",
   "url": "原题链接，无则空字符串",
   "difficulty": "简单" | "中等" | "困难",
+  "problemType": "贪心" | "模拟" | "动态规划" | "数据结构" | "二分查找" | "双指针" | "搜索" | "图论" | "前缀和与差分" | "排序与分治" | "字符串" | "数学与数论" | "树与二叉树" | "构造与思维",
   "isTemplate": true或false（经典数据结构/算法模板题设为true）,
   "tags": ["专题标签1", "专题标签2"],
   "timeComplexity": "如 O(n)",
@@ -451,6 +457,7 @@ export async function analyzeWithLLM({ text = '', code = '', imageDataUrl = '', 
     const parsed = JSON.parse(jsonMatch[0]);
     const fallback = analyzeLocally({ text, code });
 
+    const validTypes = new Set(PROBLEM_TYPES.map((t) => t.id));
     return {
       engine: `llm (${model})`,
       platform: parsed.platform || fallback.platform,
@@ -458,6 +465,7 @@ export async function analyzeWithLLM({ text = '', code = '', imageDataUrl = '', 
       title: parsed.title || fallback.title,
       url: parsed.url || fallback.url,
       difficulty: ['简单', '中等', '困难'].includes(parsed.difficulty) ? parsed.difficulty : fallback.difficulty,
+      problemType: validTypes.has(parsed.problemType) ? parsed.problemType : fallback.problemType,
       status: '已掌握',
       isTemplate: Boolean(parsed.isTemplate),
       tags: Array.isArray(parsed.tags) && parsed.tags.length > 0 ? parsed.tags : fallback.tags,

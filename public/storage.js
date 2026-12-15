@@ -457,6 +457,7 @@ export function problemToMarkdown(p) {
     `# ${p.problemId ? `[${p.problemId}] ` : ''}${p.title}${isTpl ? ' 🧩' : ''}`,
     '',
     `- **平台**：${p.platform || '其他'}`,
+    `- **考察类型**：${p.problemType || '未分类'}`,
     `- **难度**：${p.difficulty || '未知'}`,
     `- **状态**：${p.status || '已掌握'}`,
     `- **专题标签**：${(p.tags || []).join(', ') || '无'}`,

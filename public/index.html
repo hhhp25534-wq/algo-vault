@@ -136,6 +136,7 @@
           </div>
           <div class="header-actions">
             <button id="btn-list-random" class="btn btn-primary btn-sm" title="从当前筛选结果中随机盲抽一题直接进入默写">🎲 随机抽一题默写</button>
+            <button id="btn-batch-classify" class="btn btn-ghost btn-sm" title="自动识别并为所有未标考察类型的题目补全知识点">🧠 一键识别全部</button>
             <button id="btn-clear-filters" class="btn btn-ghost btn-sm">重置筛选</button>
           </div>
         </header>
@@ -143,10 +144,13 @@
         <div class="filter-bar card">
           <div class="search-box">
             <span>🔍</span>
-            <input id="filter-search" type="text" placeholder="搜题号、标题、标签、笔记或代码关键词..." />
+            <input id="filter-search" type="text" placeholder="搜题号、标题、考察类型、标签、笔记或代码关键词..." />
           </div>
           <select id="filter-platform" class="select-input">
             <option value="">全部平台</option>
+          </select>
+          <select id="filter-type" class="select-input">
+            <option value="">全部考察类型</option>
           </select>
           <select id="filter-difficulty" class="select-input">
             <option value="">全部难度</option>
@@ -203,6 +207,8 @@
               <option value="中等">中等</option>
               <option value="困难">困难</option>
             </select>
+            <select id="ed-type" class="select-input" title="核心考察类型（如贪心、模拟、动态规划、数据结构等）"></select>
+            <button id="btn-ed-classify" type="button" class="btn btn-ghost btn-sm" title="根据题名、笔记和代码自动识别考察类型与知识点">🧠 识别类型</button>
             <select id="ed-status" class="select-input">
               <option value="已掌握">已掌握</option>
               <option value="需复习">需复习</option>
@@ -542,6 +548,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=9"></script>
 </body>
 </html>

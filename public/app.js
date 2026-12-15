@@ -1,5 +1,6 @@
 import { LANGUAGES, highlightCode, escapeHtml } from './highlighter.js?v=7';
 import { renderMarkdown } from './markdown.js?v=7';
+import { PROBLEM_TYPES, getProblemTypeColor, classifyProblem } from './classifier.js?v=9';
 import {
   PLATFORMS,
   DIFFICULTIES,
@@ -27,6 +28,7 @@ const state = {
   filters: {
     search: '',
     platform: '',
+    problemType: '',
     difficulty: '',
     status: '',
     tag: '',
@@ -325,6 +327,7 @@ function renderDashboard() {
           <div class="review-item-title">${escapeHtml(p.problemId ? `[${p.problemId}] ` : '')}${escapeHtml(p.title)}</div>
           <div class="review-item-meta">
             <span>${escapeHtml(p.platform)}</span>
+            ${p.problemType ? `<span class="badge" style="background:${getProblemTypeColor(p.problemType)}22;color:${getProblemTypeColor(p.problemType)}">🎯 ${escapeHtml(p.problemType)}</span>` : ''}
             <span class="badge badge-status-${p.status}">${p.status}</span>
             <span>已复习 ${p.reviewCount || 0} 次</span>
           </div>
@@ -422,12 +425,13 @@ function getFilteredProblems() {
     if (isReviewView && !isDueForReview(p)) return false;
     if (isTemplatesView && !isTemplateProblem(p)) return false;
     if (state.filters.platform && p.platform !== state.filters.platform) return false;
+    if (state.filters.problemType && p.problemType !== state.filters.problemType) return false;
     if (state.filters.difficulty && p.difficulty !== state.filters.difficulty) return false;
     if (state.filters.status && p.status !== state.filters.status) return false;
     if (state.filters.tag && !(p.tags || []).includes(state.filters.tag)) return false;
     if (q) {
       const codeText = (p.solutions || []).map((s) => s.code || '').join(' ');
-      const hay = `${p.problemId || ''} ${p.title || ''} ${p.platform || ''} ${(p.tags || []).join(' ')} ${p.notes || ''} ${codeText}`.toLowerCase();
+      const hay = `${p.problemId || ''} ${p.title || ''} ${p.platform || ''} ${p.problemType || ''} ${(p.tags || []).join(' ')} ${p.notes || ''} ${codeText}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -492,6 +496,7 @@ function renderProblemsList() {
             <div class="problem-title-row">
               <span class="badge" style="background:${platColor}22;color:${platColor}">${escapeHtml(p.platform)}</span>
               <span class="problem-title">${escapeHtml(p.problemId ? `[${p.problemId}] ` : '')}${escapeHtml(p.title)}</span>
+              ${p.problemType ? `<span class="badge" style="background:${getProblemTypeColor(p.problemType)}22;color:${getProblemTypeColor(p.problemType)}">🎯 ${escapeHtml(p.problemType)}</span>` : ''}
               ${isTpl ? '<span class="badge" style="background:var(--primary-soft);color:var(--primary);">🧩 板子</span>' : ''}
               <span class="badge ${getDifficultyClass(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
               <span class="badge badge-status-${p.status}">${escapeHtml(p.status)}</span>
@@ -612,6 +617,7 @@ function createBlankProblem() {
     title: '',
     url: '',
     difficulty: '中等',
+    problemType: '',
     status: '已掌握',
     isTemplate: false,
     tags: [],
@@ -750,6 +756,7 @@ function populateEditorFields() {
   $('#ed-problemId').value = p.problemId || '';
   $('#ed-title').value = p.title || '';
   $('#ed-difficulty').value = p.difficulty || '中等';
+  $('#ed-type').value = p.problemType || '';
   $('#ed-status').value = p.status || '已掌握';
   $('#ed-is-template').checked = isTemplateProblem(p);
   $('#ed-url').value = p.url || '';
@@ -927,7 +934,19 @@ async function saveCurrentEditor() {
   p.problemId = $('#ed-problemId').value.trim();
   p.title = title;
   p.difficulty = $('#ed-difficulty').value;
+  p.problemType = $('#ed-type').value;
   p.status = $('#ed-status').value;
+  // Auto-classify problemType on save if user left it blank
+  if (!p.problemType) {
+    const autoCls = classifyProblem({
+      title: p.title,
+      notes: p.notes,
+      code: (p.solutions || []).map((s) => s.code || '').join('\n'),
+      existingTags: p.tags || [],
+    });
+    p.problemType = autoCls.problemType;
+    $('#ed-type').value = p.problemType;
+  }
   p.isTemplate = $('#ed-is-template').checked;
   p.url = $('#ed-url').value.trim();
   p.timeComplexity = $('#ed-time').value.trim();
@@ -1387,6 +1406,10 @@ function setupUI() {
   $('#ed-platform').innerHTML = platOptions;
   $('#filter-platform').innerHTML = '<option value="">全部平台</option>' + platOptions;
 
+  const typeOptions = PROBLEM_TYPES.map((t) => `<option value="${t.id}">🎯 ${t.label}</option>`).join('');
+  $('#ed-type').innerHTML = '<option value="">未分类（保存自动识别）</option>' + typeOptions;
+  $('#filter-type').innerHTML = '<option value="">全部考察类型</option>' + typeOptions;
+
   const langOptions = LANGUAGES.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
   $('#ed-lang').innerHTML = langOptions;
   $('#pr-lang').innerHTML = langOptions;
@@ -1438,6 +1461,34 @@ function setupUI() {
     state.filters.platform = e.target.value;
     renderProblemsList();
   });
+  $('#filter-type').addEventListener('change', (e) => {
+    state.filters.problemType = e.target.value;
+    renderProblemsList();
+  });
+  $('#btn-batch-classify').addEventListener('click', async () => {
+    let updatedCount = 0;
+    for (const p of state.problems) {
+      if (!p.problemType) {
+        const cls = classifyProblem({
+          title: p.title,
+          notes: p.notes,
+          code: (p.solutions || []).map((s) => s.code || '').join('\n'),
+          existingTags: p.tags || [],
+        });
+        p.problemType = cls.problemType;
+        p.tags = Array.from(new Set([...(p.tags || []), ...cls.tags])).slice(0, 6);
+        updatedCount++;
+      }
+    }
+    if (updatedCount === 0) {
+      showToast('所有题目都已经标注了考察类型！', 'info');
+      return;
+    }
+    state.problems = await storage.saveBatch(state.problems, 'replace');
+    updateSidebarCounts();
+    renderProblemsList();
+    showToast(`🧠 已自动识别并补全 ${updatedCount} 道题的考察类型与知识点！`, 'success');
+  });
   $('#filter-difficulty').addEventListener('change', (e) => {
     state.filters.difficulty = e.target.value;
     renderProblemsList();
@@ -1455,9 +1506,10 @@ function setupUI() {
     renderProblemsList();
   });
   $('#btn-clear-filters').addEventListener('click', () => {
-    state.filters = { search: '', platform: '', difficulty: '', status: '', tag: '', sort: 'updated' };
+    state.filters = { search: '', platform: '', problemType: '', difficulty: '', status: '', tag: '', sort: 'updated' };
     $('#filter-search').value = '';
     $('#filter-platform').value = '';
+    $('#filter-type').value = '';
     $('#filter-difficulty').value = '';
     $('#filter-status').value = '';
     $('#filter-tag').value = '';
@@ -1466,9 +1518,32 @@ function setupUI() {
   });
 
   // Editor dirty tracking on metadata inputs
-  ['#ed-platform', '#ed-problemId', '#ed-title', '#ed-difficulty', '#ed-status', '#ed-is-template', '#ed-time', '#ed-space', '#ed-stdin', '#ed-expected'].forEach((sel) => {
+  ['#ed-platform', '#ed-problemId', '#ed-title', '#ed-difficulty', '#ed-type', '#ed-status', '#ed-is-template', '#ed-time', '#ed-space', '#ed-stdin', '#ed-expected'].forEach((sel) => {
     $(sel).addEventListener('input', () => setEditorDirty(true));
     $(sel).addEventListener('change', () => setEditorDirty(true));
+  });
+
+  $('#btn-ed-classify').addEventListener('click', () => {
+    if (!state.editing) return;
+    syncCurrentSolution();
+    const cls = classifyProblem({
+      title: $('#ed-title').value,
+      notes: $('#ed-notes').value,
+      code: (state.editing.solutions || []).map((s) => s.code || '').join('\n'),
+      existingTags: state.editing.tags || [],
+    });
+    $('#ed-type').value = cls.problemType;
+    state.editing.problemType = cls.problemType;
+    cls.tags.forEach((t) => {
+      if (!state.editing.tags.includes(t)) state.editing.tags.push(t);
+    });
+    if (cls.isTemplate) {
+      $('#ed-is-template').checked = true;
+      state.editing.isTemplate = true;
+    }
+    renderEditorTags();
+    setEditorDirty(true);
+    showToast(`🎯 识别为「${cls.problemType}」：${cls.reason}`, 'success');
   });
 
   // Auto-detect Platform & ID from URL (Feature #6)
@@ -1978,6 +2053,7 @@ function setupUI() {
       title: res.title || '未命名题目',
       url: res.url || '',
       difficulty: res.difficulty || '中等',
+      problemType: res.problemType || '',
       status: res.status || '已掌握',
       isTemplate: Boolean(res.isTemplate),
       tags: Array.isArray(res.tags) ? res.tags : [],
