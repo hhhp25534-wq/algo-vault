@@ -944,6 +944,18 @@ html, body {
 }
 .sol-tab-close:hover { opacity: 1; }
 
+.code-pure-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(99, 102, 241, 0.1);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* Code Editor with Live Highlight Overlay */
 .code-editor-wrap {
   display: flex;

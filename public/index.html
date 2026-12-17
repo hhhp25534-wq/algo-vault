@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AlgoVault — 多平台刷题记录与笔记库</title>
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -250,12 +250,17 @@
             <div class="pane-header">
               <div class="solution-tabs" id="solution-tabs"></div>
               <div class="pane-tools">
+                <button id="btn-toggle-code-sol" type="button" class="btn btn-ghost btn-xs" title="自主切换是否在原代码中显示题解注释（若原代码没有注释，开启时会自动补全题解）">💡 题解：开</button>
                 <select id="ed-snippet" class="select-input select-sm" title="一键插入常用快读或调试骨架">
                   <option value="">⚡ 插入模板头...</option>
                 </select>
                 <select id="ed-lang" class="select-input select-sm"></select>
                 <button id="btn-copy-code" class="btn btn-ghost btn-xs">📋 复制</button>
               </div>
+            </div>
+            <div id="code-pure-banner" class="code-pure-banner" style="display:none;">
+              <span>🙈 纯净代码模式（已隐藏题解注释，点击「📋 复制」可复制纯代码，点「💡 显示题解」恢复注释与编辑）</span>
+              <button id="btn-restore-code-sol" type="button" class="btn btn-ghost btn-xs">💡 显示题解</button>
             </div>
             <div class="code-editor-wrap">
               <div id="code-gutter" class="code-gutter">1</div>
@@ -548,6 +553,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

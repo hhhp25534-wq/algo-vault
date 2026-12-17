@@ -1,6 +1,7 @@
 import { LANGUAGES, highlightCode, escapeHtml } from './highlighter.js?v=7';
 import { renderMarkdown } from './markdown.js?v=7';
-import { PROBLEM_TYPES, getProblemTypeColor, classifyProblem } from './classifier.js?v=9';
+import { PROBLEM_TYPES, getProblemTypeColor, classifyProblem } from './classifier.js?v=10';
+import { hasInlineSolution, stripCodeComments, autoAnnotateCode } from './annotator.js?v=10';
 import {
   PLATFORMS,
   DIFFICULTIES,
@@ -41,6 +42,7 @@ const state = {
   edCaseIdx: 0,
   edRunResults: [],
   mdMode: 'split',
+  showCodeSolution: localStorage.getItem('algovault_show_code_sol_v1') !== 'false',
   practice: {
     problemId: null,
     sideMode: 'hidden', // 'hidden' | 'hint' | 'compare'
@@ -666,7 +668,11 @@ function openEditor(id = null) {
   state.edCases = normalizeTestCases(state.editing);
   state.edCaseIdx = 0;
   state.edRunResults = [];
-  populateEditorFields();
+  if (!id) {
+    // New blank problem: always start editable
+    state.showCodeSolution = true;
+  }
+  populateEditorFields({ autoFillIfEmpty: Boolean(id) });
   setEditorDirty(false);
   switchView('editor', { skipDirtyCheck: true });
 }
@@ -750,7 +756,7 @@ function setNotesMode(mode) {
   }
 }
 
-function populateEditorFields() {
+function populateEditorFields({ autoFillIfEmpty = false } = {}) {
   const p = state.editing;
   $('#ed-platform').value = p.platform || '力扣';
   $('#ed-problemId').value = p.problemId || '';
@@ -773,7 +779,7 @@ function populateEditorFields() {
   updateUrlLink();
   renderEditorTags();
   renderSolutionTabs();
-  loadActiveSolution();
+  loadActiveSolution({ autoFillIfEmpty });
   refreshEdCaseTabs();
   loadEdActiveCase();
   updateMarkdownPreview();
@@ -882,14 +888,62 @@ function syncCurrentSolution() {
   const sol = state.editing?.solutions[state.activeSolutionIdx];
   if (!sol) return;
   sol.language = $('#ed-lang').value;
-  sol.code = normalizeLf($('#ed-code').value);
+  // Never overwrite stored commented code when user is viewing stripped read-only pure code
+  if (state.showCodeSolution) {
+    sol.code = normalizeLf($('#ed-code').value);
+  }
 }
 
-function loadActiveSolution() {
+function updateCodeSolToggleUI() {
+  const btn = $('#btn-toggle-code-sol');
+  const banner = $('#code-pure-banner');
+  const codeEl = $('#ed-code');
+  if (!btn || !banner || !codeEl) return;
+
+  if (state.showCodeSolution) {
+    btn.textContent = '💡 题解：开';
+    btn.classList.add('btn-primary');
+    btn.classList.remove('btn-ghost');
+    banner.style.display = 'none';
+    codeEl.readOnly = false;
+  } else {
+    btn.textContent = '🙈 题解：关';
+    btn.classList.remove('btn-primary');
+    btn.classList.add('btn-ghost');
+    banner.style.display = 'flex';
+    codeEl.readOnly = true;
+  }
+}
+
+function loadActiveSolution({ autoFillIfEmpty = false } = {}) {
   const sol = state.editing.solutions[state.activeSolutionIdx];
-  $('#ed-lang').value = sol.language || 'cpp';
-  $('#ed-code').value = normalizeLf(sol.code || '');
+  const lang = sol.language || 'cpp';
+  $('#ed-lang').value = lang;
+
+  let rawCode = normalizeLf(sol.code || '');
+  let autoFilled = false;
+
+  if (state.showCodeSolution && autoFillIfEmpty && rawCode.trim().length > 0 && !hasInlineSolution(rawCode, lang)) {
+    rawCode = autoAnnotateCode(rawCode, lang, {
+      title: state.editing.title,
+      notes: state.editing.notes,
+      problemType: state.editing.problemType,
+      tags: state.editing.tags,
+      timeComplexity: state.editing.timeComplexity,
+      spaceComplexity: state.editing.spaceComplexity,
+    });
+    sol.code = rawCode;
+    autoFilled = true;
+  }
+
+  $('#ed-code').value = state.showCodeSolution ? rawCode : stripCodeComments(rawCode, lang);
+  updateCodeSolToggleUI();
   updateCodeHighlight();
+
+  if (autoFilled) {
+    setEditorDirty(true);
+    showToast('💡 检测到原代码缺少题解注释，已自动为你补全题解（按 Ctrl+S 可保存）', 'success');
+  }
 }
 
 function updateCodeHighlight() {
@@ -1647,10 +1701,30 @@ function setupUI() {
     updateCodeHighlight();
   });
 
+  function setCodeSolutionVisible(visible) {
+    if (!state.editing) return;
+    if (state.showCodeSolution) {
+      syncCurrentSolution();
+    }
+    state.showCodeSolution = Boolean(visible);
+    localStorage.setItem('algovault_show_code_sol_v1', String(state.showCodeSolution));
+    loadActiveSolution({ autoFillIfEmpty: state.showCodeSolution });
+  }
+
+  $('#btn-toggle-code-sol').addEventListener('click', () => {
+    setCodeSolutionVisible(!state.showCodeSolution);
+  });
+  $('#btn-restore-code-sol').addEventListener('click', () => {
+    setCodeSolutionVisible(true);
+  });
+
   $('#ed-snippet').addEventListener('change', (e) => {
     const snip = CODE_SNIPPETS.find((s) => s.id === e.target.value);
     e.target.value = '';
     if (!snip) return;
+    if (!state.showCodeSolution) {
+      setCodeSolutionVisible(true);
+    }
     if (codeArea.value.trim() && !confirm('当前代码框非空，要用所选代码模板替换当前内容吗？')) return;
     $('#ed-lang').value = snip.lang;
     codeArea.value = snip.code;
